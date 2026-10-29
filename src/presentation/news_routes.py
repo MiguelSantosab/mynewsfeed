@@ -20,6 +20,7 @@ class ArticleResponse(BaseModel):
     title: str
     url: str
     summary: str | None = None
+    ontent: str | None = None
     published_at: datetime | None = None
     source: str | None = None
 

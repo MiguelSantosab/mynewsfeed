@@ -3,40 +3,62 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>MyNewsFeed - Dashboard</title>
+    <title>MyNewsFeed - Leitor</title>
     <style>
         body { font-family: Arial, sans-serif; max-width: 800px; margin: 40px auto; padding: 0 20px; background: #f4f4f9; color: #333; }
         h1 { color: #0056b3; }
-        .article { background: white; padding: 20px; margin-bottom: 15px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
-        .article h3 { margin-top: 0; }
-        .article a { color: #0056b3; text-decoration: none; }
-        .article a:hover { text-decoration: underline; }
+        .article { background: white; padding: 20px; margin-bottom: 15px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); cursor: pointer; transition: transform 0.2s; }
+        .article:hover { transform: translateY(-2px); box-shadow: 0 4px 8px rgba(0,0,0,0.15); }
+        .article h3 { margin-top: 0; color: #0056b3; }
         .meta { font-size: 0.85em; color: #666; margin-top: 10px; }
+        
+        /* Estilos da Modal / Janela de Leitura */
+        .modal { display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.5); overflow: auto; }
+        .modal-content { background-color: #fff; margin: 10% auto; padding: 30px; width: 70%; border-radius: 8px; box-shadow: 0 5px 15px rgba(0,0,0,0.3); position: relative; }
+        .close { color: #aaa; float: right; font-size: 28px; font-weight: bold; cursor: pointer; }
+        .close:hover { color: #000; }
+        .modal-body { margin-top: 20px; line-height: 1.6; }
+        .original-link { display: inline-block; margin-top: 20px; color: #0056b3; text-decoration: none; font-weight: bold; }
+        .original-link:hover { text-decoration: underline; }
     </style>
 </head>
 <body>
 
-    <h1>📰 MyNewsFeed - Últimas Notícias</h1>
+    <h1>📰 MyNewsFeed - Leitor de Artigos</h1>
     <div id="articles-container">A carregar notícias...</div>
 
+    <!-- Modal de Leitura -->
+    <div id="articleModal" class="modal">
+        <div class="modal-content">
+            <span class="close" onclick="closeModal()">&times;</span>
+            <h2 id="modal-title">Título do Artigo</h2>
+            <div class="meta" id="modal-meta">Fonte | Data</div>
+            <div class="modal-body" id="modal-body">Conteúdo completo do artigo...</div>
+            <a id="modal-link" href="#" target="_blank" class="original-link">Ver artigo original &rarr;</a>
+        </div>
+    </div>
+
     <script>
+        let allArticles = [];
+
         async function fetchArticles() {
             try {
-                const response = await fetch('/news/?limit=10');
-                const articles = await response.json();
+                const response = await fetch('/news/?limit=20');
+                allArticles = await response.json();
                 
                 const container = document.getElementById('articles-container');
-                if (articles.length === 0) {
+                if (allArticles.length === 0) {
                     container.innerHTML = '<p>Ainda não há notícias guardadas. Vai ao Swagger fazer fetch!</p>';
                     return;
                 }
 
                 container.innerHTML = '';
-                articles.forEach(article => {
+                allArticles.forEach((article, index) => {
                     const div = document.createElement('div');
                     div.className = 'article';
+                    div.onclick = () => openModal(index);
                     div.innerHTML = `
-                        <h3><a href="${article.url}" target="_blank">${article.title}</a></h3>
+                        <h3>${article.title}</h3>
                         <p>${article.summary || 'Sem resumo disponível.'}</p>
                         <div class="meta">Fonte: ${article.source || 'RTP'} | Publicado a: ${article.published_at ? new Date(article.published_at).toLocaleString() : 'N/D'}</div>
                     `;
@@ -45,6 +67,27 @@
             } catch (error) {
                 document.getElementById('articles-container').innerHTML = '<p style="color: red;">Erro ao carregar as notícias.</p>';
                 console.error(error);
+            }
+        }
+
+        function openModal(index) {
+            const article = allArticles[index];
+            document.getElementById('modal-title').innerText = article.title;
+            document.getElementById('modal-meta').innerText = `Fonte: ${article.source || 'RTP'} | Publicado a: ${article.published_at ? new Date(article.published_at).toLocaleString() : 'N/D'}`;
+            document.getElementById('modal-body').innerHTML = article.content || article.summary || 'Conteúdo integral não disponível.';
+            document.getElementById('modal-link').href = article.url;
+            
+            document.getElementById('articleModal').style.display = 'block';
+        }
+
+        function closeModal() {
+            document.getElementById('articleModal').style.display = 'none';
+        }
+
+        window.onclick = function(event) {
+            const modal = document.getElementById('articleModal');
+            if (event.target == modal) {
+                closeModal();
             }
         }
 
