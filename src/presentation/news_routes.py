@@ -50,7 +50,7 @@ def fetch_news(request: FeedRequest, db: Session = Depends(get_db)):
         raise HTTPException(status_code=500, detail=f"Erro ao processar o feed RSS: {str(e)}")
 
 @router.get("/", response_model=list[ArticleResponse])
-def list_articles(skip: int = 0, limit: int = 10, db: Session = Depends(get_db)):
+def list_articles(skip: int = 0, limit: int = 20, db: Session = Depends(get_db)):
     """Endpoint GET para listar os artigos guardados na base de dados com paginação."""
     article_repo = ArticleRepository(db)
     articles = article_repo.get_all(skip=skip, limit=limit)
