@@ -3,16 +3,23 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>MyNewsFeed - Leitor</title>
+    <title>MyNewsFeed - O Meu Leitor</title>
     <style>
         body { font-family: Arial, sans-serif; max-width: 800px; margin: 40px auto; padding: 0 20px; background: #f4f4f9; color: #333; }
-        h1 { color: #0056b3; }
+        h1 { color: #0056b3; display: flex; justify-content: space-between; align-items: center; }
         
-        /* Estilos dos Botões de Tópico */
-        .filters { margin-bottom: 25px; display: flex; gap: 10px; flex-wrap: wrap; }
-        .btn-topic { padding: 10px 18px; border: none; border-radius: 20px; background: #e0e0e0; cursor: pointer; transition: 0.3s; font-weight: bold; color: #333;}
-        .btn-topic:hover, .btn-topic.active { background: #0056b3; color: white; }
+        /* Painéis */
+        .panel { background: white; padding: 20px; margin-bottom: 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        .hidden { display: none !important; }
+        
+        /* Formulários e Botões */
+        input[type="text"], input[type="password"] { padding: 10px; margin-right: 10px; border: 1px solid #ccc; border-radius: 4px; }
+        button { padding: 10px 15px; border: none; border-radius: 4px; background: #0056b3; color: white; cursor: pointer; font-weight: bold; }
+        button:hover { background: #004494; }
+        button.btn-danger { background: #dc3545; }
+        button.btn-danger:hover { background: #c82333; }
 
+        /* Artigos */
         .article { background: white; padding: 20px; margin-bottom: 15px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); cursor: pointer; transition: transform 0.2s; }
         .article:hover { transform: translateY(-2px); box-shadow: 0 4px 8px rgba(0,0,0,0.15); }
         .article h3 { margin-top: 0; color: #0056b3; }
@@ -25,30 +32,49 @@
         .close:hover { color: #000; }
         .modal-body { margin-top: 20px; line-height: 1.6; }
         .original-link { display: inline-block; margin-top: 20px; color: #0056b3; text-decoration: none; font-weight: bold; }
-        .original-link:hover { text-decoration: underline; }
     </style>
 </head>
 <body>
 
-    <h1>📰 MyNewsFeed - Leitor Independente</h1>
-    
-    <div class="filters" id="filters-container">
-        <button onclick="fetchArticles(null, this)" class="btn-topic active">Todas</button>
-        <button onclick="fetchArticles(1, this)" class="btn-topic">Política</button>
-        <button onclick="fetchArticles(2, this)" class="btn-topic">Desporto</button>
-        <button onclick="fetchArticles(3, this)" class="btn-topic">Tecnologia</button>
-        <button onclick="fetchArticles(4, this)" class="btn-topic">Sociedade</button>
+    <h1>
+        📰 MyNewsFeed
+        <button id="btnLogout" class="btn-danger hidden" onclick="logout()">Sair</button>
+    </h1>
+
+    <!-- Painel de Login -->
+    <div id="loginPanel" class="panel">
+        <h3>Entrar no Sistema</h3>
+        <input type="text" id="username" placeholder="Username">
+        <input type="password" id="password" placeholder="Password">
+        <button onclick="login()">Fazer Login</button>
+        <p id="loginError" style="color: red; font-size: 0.9em; display: none;">Credenciais inválidas.</p>
     </div>
 
-    <div id="articles-container">A carregar notícias...</div>
+    <!-- Painel de Preferências (Visível apenas após login) -->
+    <div id="preferencesPanel" class="panel hidden">
+        <h3>Meus Tópicos de Interesse</h3>
+        <label><input type="checkbox" value="1" class="topic-cb"> Política</label>
+        <label><input type="checkbox" value="2" class="topic-cb"> Desporto</label>
+        <label><input type="checkbox" value="3" class="topic-cb"> Tecnologia</label>
+        <label><input type="checkbox" value="4" class="topic-cb"> Sociedade</label>
+        <br><br>
+        <button onclick="savePreferences()">Guardar Preferências</button>
+        <span id="saveFeedback" style="color: green; margin-left: 10px; display: none;">Guardado!</span>
+    </div>
+
+    <!-- Lista de Notícias -->
+    <div id="newsPanel" class="hidden">
+        <h3 id="newsHeader">As tuas notícias:</h3>
+        <div id="articles-container">A carregar notícias...</div>
+    </div>
 
     <!-- Modal de Leitura -->
     <div id="articleModal" class="modal">
         <div class="modal-content">
             <span class="close" onclick="closeModal()">&times;</span>
-            <h2 id="modal-title">Título do Artigo</h2>
+            <h2 id="modal-title">Título</h2>
             <div class="meta" id="modal-meta">Fonte | Data</div>
-            <div class="modal-body" id="modal-body">Conteúdo completo do artigo...</div>
+            <div class="modal-body" id="modal-body">Conteúdo...</div>
             <a id="modal-link" href="#" target="_blank" class="original-link">Ver artigo original &rarr;</a>
         </div>
     </div>
@@ -56,25 +82,124 @@
     <script>
         let allArticles = [];
 
-        async function fetchArticles(topicId = null, btnElement = null) {
-            // Lógica visual para alterar a cor do botão ativo
-            if (btnElement) {
-                document.querySelectorAll('.btn-topic').forEach(btn => btn.classList.remove('active'));
-                btnElement.classList.add('active');
+        // Verifica se o utilizador já tem sessão ao abrir a página
+        window.onload = function() {
+            if (localStorage.getItem("token")) {
+                showApp();
             }
+        };
+
+        async function login() {
+            const formData = new URLSearchParams();
+            formData.append('username', document.getElementById('username').value);
+            formData.append('password', document.getElementById('password').value);
 
             try {
-                let url = '/news/?limit=50';
-                if (topicId !== null) {
-                    url += `&topic_id=${topicId}`;
+                const response = await fetch('/auth/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                    body: formData
+                });
+
+                if (response.ok) {
+                    const data = await response.json();
+                    localStorage.setItem("token", data.access_token);
+                    document.getElementById('loginError').style.display = 'none';
+                    showApp();
+                } else {
+                    document.getElementById('loginError').style.display = 'block';
+                }
+            } catch (e) {
+                console.error("Erro no login", e);
+            }
+        }
+
+        function logout() {
+            localStorage.removeItem("token");
+            document.getElementById('loginPanel').classList.remove('hidden');
+            document.getElementById('preferencesPanel').classList.add('hidden');
+            document.getElementById('newsPanel').classList.add('hidden');
+            document.getElementById('btnLogout').classList.add('hidden');
+        }
+
+        async function showApp() {
+            document.getElementById('loginPanel').classList.add('hidden');
+            document.getElementById('preferencesPanel').classList.remove('hidden');
+            document.getElementById('newsPanel').classList.remove('hidden');
+            document.getElementById('btnLogout').classList.remove('hidden');
+            
+            await loadPreferences();
+        }
+
+        async function loadPreferences() {
+            const token = localStorage.getItem("token");
+            try {
+                const response = await fetch('/auth/preferences', {
+                    headers: { 'Authorization': 'Bearer ' + token }
+                });
+                
+                if (response.status === 401) { logout(); return; } // Token expirado
+
+                const data = await response.json();
+                const topicIds = data.topic_ids || [];
+                
+                // Marca as checkboxes
+                document.querySelectorAll('.topic-cb').forEach(cb => {
+                    cb.checked = topicIds.includes(parseInt(cb.value));
+                });
+
+                // Carrega as notícias baseadas nestes tópicos
+                fetchArticles(topicIds);
+            } catch (e) {
+                console.error("Erro ao carregar preferências", e);
+            }
+        }
+
+        async function savePreferences() {
+            const token = localStorage.getItem("token");
+            const selected = Array.from(document.querySelectorAll('.topic-cb:checked')).map(cb => parseInt(cb.value));
+
+            await fetch('/auth/preferences', {
+                method: 'POST',
+                headers: { 
+                    'Authorization': 'Bearer ' + token,
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({ topic_ids: selected })
+            });
+
+            const feedback = document.getElementById('saveFeedback');
+            feedback.style.display = 'inline';
+            setTimeout(() => feedback.style.display = 'none', 2000);
+
+            // Recarrega as notícias com o novo filtro
+            fetchArticles(selected);
+        }
+
+        async function fetchArticles(topicIds) {
+            const container = document.getElementById('articles-container');
+            container.innerHTML = 'A carregar...';
+            allArticles = [];
+
+            try {
+                // Se não tiver tópicos escolhidos, avisa o utilizador
+                if (topicIds.length === 0) {
+                    container.innerHTML = '<p>Seleciona pelo menos um tópico de interesse acima e clica em Guardar.</p>';
+                    return;
                 }
 
-                const response = await fetch(url);
-                allArticles = await response.json();
-                
-                const container = document.getElementById('articles-container');
+                // Vai buscar notícias para cada tópico e junta tudo
+                for (let topic of topicIds) {
+                    const response = await fetch(`/news/?limit=20&topic_id=${topic}`);
+                    const articles = await response.json();
+                    allArticles = allArticles.concat(articles);
+                }
+
+                // Ordena tudo pela data mais recente
+                allArticles.sort((a, b) => new Date(b.published_at) - new Date(a.published_at));
+
                 if (allArticles.length === 0) {
-                    container.innerHTML = '<p>Nenhuma notícia encontrada para este tópico.</p>';
+                    container.innerHTML = '<p>Não há notícias recentes para os teus tópicos.</p>';
                     return;
                 }
 
@@ -85,14 +210,13 @@
                     div.onclick = () => openModal(index);
                     div.innerHTML = `
                         <h3>${article.title}</h3>
-                        <p>${article.summary || 'Sem resumo disponível.'}</p>
+                        <p>${article.summary ? article.summary.substring(0, 150) + '...' : 'Sem resumo disponível.'}</p>
                         <div class="meta">Fonte: ${article.source || 'N/D'} | Publicado a: ${article.published_at ? new Date(article.published_at).toLocaleString() : 'N/D'}</div>
                     `;
                     container.appendChild(div);
                 });
             } catch (error) {
-                document.getElementById('articles-container').innerHTML = '<p style="color: red;">Erro ao carregar as notícias.</p>';
-                console.error(error);
+                container.innerHTML = '<p style="color: red;">Erro ao carregar as notícias.</p>';
             }
         }
 
@@ -106,19 +230,10 @@
             document.getElementById('articleModal').style.display = 'block';
         }
 
-        function closeModal() {
-            document.getElementById('articleModal').style.display = 'none';
-        }
-
+        function closeModal() { document.getElementById('articleModal').style.display = 'none'; }
         window.onclick = function(event) {
-            const modal = document.getElementById('articleModal');
-            if (event.target == modal) {
-                closeModal();
-            }
+            if (event.target == document.getElementById('articleModal')) closeModal();
         }
-
-        // Carrega todas as notícias no arranque
-        fetchArticles();
     </script>
 </body>
 </html>
