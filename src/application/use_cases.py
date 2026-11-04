@@ -11,17 +11,18 @@ class FetchAndProcessFeedUseCase:
         self.article_repository = article_repository
         self.rss_parser = rss_parser
 
-        # Mapeamento de palavras-chave para Tópicos
-        # 1: Política, 2: Desporto, 3: Tecnologia, 4: Sociedade
+        # Mapeamento expandido de palavras-chave
         self.topic_rules = {
-            1: ["governo", "partido", "ministro", "parlamento", "eleições", "política", "costa", "montenegro"],
+            1: ["governo", "partido", "ministro", "parlamento", "eleições", "política", "montenegro"],
             2: ["futebol", "benfica", "porto", "sporting", "liga", "campeonato", "ronaldo", "seleção"],
-            3: ["tecnologia", "inteligência artificial", "apple", "google", "software", "cibersegurança", "programação"],
-            4: ["sociedade", "saúde", "educação", "hospital", "escola", "polícia", "greve"]
+            3: ["tecnologia", "inteligência artificial", "apple", "google", "software", "cibersegurança"],
+            4: ["sociedade", "saúde", "educação", "hospital", "escola", "polícia", "greve"],
+            5: ["economia", "inflação", "mercados", "bce", "juros", "empresas", "impostos"],
+            6: ["cultura", "cinema", "música", "literatura", "teatro", "arte", "exposição"],
+            7: ["internacional", "guerra", "eua", "biden", "trump", "ucrânia", "europa", "onu"]
         }
 
     def _categorize(self, text: str) -> int | None:
-        """Procura palavras-chave no texto e devolve o topic_id correspondente."""
         text_lower = text.lower()
         for topic_id, keywords in self.topic_rules.items():
             if any(word in text_lower for word in keywords):
@@ -33,7 +34,6 @@ class FetchAndProcessFeedUseCase:
         processed_count = 0
 
         for article in articles:
-            # Filtro de clickbait
             title_lower = article.title.lower()
             clickbait_keywords = ["surpreendente", "nunca vais acreditar", "chocante", "urgente"]
             
@@ -41,7 +41,6 @@ class FetchAndProcessFeedUseCase:
                 article.clickbait_score = 0.85
                 article.is_filtered = True
 
-            # Categorização baseada no título e resumo
             text_to_analyze = f"{article.title} {article.summary}"
             article.topic_id = self._categorize(text_to_analyze)
 

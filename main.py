@@ -14,11 +14,14 @@ from src.infrastructure.rss_service import FeedParserAdapter
 from src.infrastructure.repositories import ArticleRepository
 from src.application.use_cases import FetchAndProcessFeedUseCase
 
-# Fontes mistas com RSS aberto e funcional para garantir variedade de tópicos
+# Fontes expandidas
 FEEDS_TO_FETCH = [
     "https://fumaca.pt/feed/",
+    "https://paginaum.pt/feed/",
     "https://www.rtp.pt/noticias/rss",
-    "https://feed.tsf.pt/noticias/rss"
+    "https://feed.tsf.pt/noticias/rss",
+    "https://eco.sapo.pt/feed/",
+    "https://observador.pt/feed/"
 ]
 
 def fetch_periodic_news():
@@ -46,16 +49,13 @@ async def lifespan(app: FastAPI):
     scheduler = BackgroundScheduler()
     scheduler.add_job(fetch_periodic_news, 'interval', minutes=15)
     scheduler.start()
-    
     fetch_periodic_news()
-    
     yield
     scheduler.shutdown()
 
 Base.metadata.create_all(bind=engine)
 
 app = FastAPI(title="MyNewsFeed", version="0.1.0", lifespan=lifespan)
-
 app.mount("/static", StaticFiles(directory="static"), name="static")
 
 app.include_router(auth_router)
