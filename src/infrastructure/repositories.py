@@ -38,7 +38,6 @@ class SQLArticleRepository:
         self.db = db_session
 
     def save(self, article: Article) -> None:
-        # Verificar se o artigo já existe pelo URL para evitar duplicados
         existing = self.db.query(ArticleModel).filter(ArticleModel.url == article.url).first()
         if existing:
             return
@@ -57,9 +56,14 @@ class SQLArticleRepository:
         self.db.add(db_article)
         self.db.commit()
 
-    def get_all(self, skip: int = 0, limit: int = 10) -> List[ArticleModel]:
-        """Retorna uma lista paginada de artigos guardados na base de dados."""
-        return self.db.query(ArticleModel).offset(skip).limit(limit).all()
+    def get_all(self, skip: int = 0, limit: int = 30, topic_id: Optional[int] = None) -> List[ArticleModel]:
+        """Retorna artigos paginados. Se topic_id for passado, filtra os resultados."""
+        query = self.db.query(ArticleModel)
+        
+        if topic_id is not None:
+            query = query.filter(ArticleModel.topic_id == topic_id)
+            
+        # Ordena pela data de publicação (mais recentes primeiro)
+        return query.order_by(ArticleModel.published_at.desc()).offset(skip).limit(limit).all()
 
-# Alias para garantir compatibilidade com as importações nas rotas
 ArticleRepository = SQLArticleRepository

@@ -1,7 +1,8 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 from pydantic import BaseModel, HttpUrl
 from datetime import datetime
+from typing import Optional, List
 
 from src.infrastructure.database import get_db
 from src.infrastructure.rss_service import FeedParserAdapter
@@ -10,19 +11,18 @@ from src.application.use_cases import FetchAndProcessFeedUseCase
 
 router = APIRouter(prefix="/news", tags=["News"])
 
-# Esquema Pydantic para o pedido de fetch
 class FeedRequest(BaseModel):
     feed_url: HttpUrl
 
-# Esquema Pydantic para a resposta de cada artigo na listagem
 class ArticleResponse(BaseModel):
     id: int
     title: str
     url: str
     summary: str | None = None
-    ontent: str | None = None
+    content: str | None = None
     published_at: datetime | None = None
     source: str | None = None
+    topic_id: int | None = None
 
     class Config:
         from_attributes = True
@@ -33,13 +33,11 @@ def fetch_news(request: FeedRequest, db: Session = Depends(get_db)):
         rss_parser = FeedParserAdapter()
         article_repository = ArticleRepository(db)
         
-        # Passa os argumentos com os nomes exatos que o caso de uso espera
         use_case = FetchAndProcessFeedUseCase(
             article_repository=article_repository,
             rss_parser=rss_parser
         )
         
-        # Converte o HttpUrl do Pydantic para string antes de passar ao use case
         processed_count = use_case.execute(str(request.feed_url))
         
         return {
@@ -49,9 +47,14 @@ def fetch_news(request: FeedRequest, db: Session = Depends(get_db)):
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Erro ao processar o feed RSS: {str(e)}")
 
-@router.get("/", response_model=list[ArticleResponse])
-def list_articles(skip: int = 0, limit: int = 20, db: Session = Depends(get_db)):
-    """Endpoint GET para listar os artigos guardados na base de dados com paginação."""
+@router.get("/", response_model=List[ArticleResponse])
+def list_articles(
+    topic_id: Optional[int] = Query(None, description="Filtra as notícias por categoria (1 a 4)"),
+    skip: int = 0, 
+    limit: int = 30, 
+    db: Session = Depends(get_db)
+):
+    """Endpoint GET para listar artigos, suporta filtragem por tópico."""
     article_repo = ArticleRepository(db)
-    articles = article_repo.get_all(skip=skip, limit=limit)
+    articles = article_repo.get_all(skip=skip, limit=limit, topic_id=topic_id)
     return articles

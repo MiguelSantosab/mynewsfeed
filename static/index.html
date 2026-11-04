@@ -7,12 +7,18 @@
     <style>
         body { font-family: Arial, sans-serif; max-width: 800px; margin: 40px auto; padding: 0 20px; background: #f4f4f9; color: #333; }
         h1 { color: #0056b3; }
+        
+        /* Estilos dos Botões de Tópico */
+        .filters { margin-bottom: 25px; display: flex; gap: 10px; flex-wrap: wrap; }
+        .btn-topic { padding: 10px 18px; border: none; border-radius: 20px; background: #e0e0e0; cursor: pointer; transition: 0.3s; font-weight: bold; color: #333;}
+        .btn-topic:hover, .btn-topic.active { background: #0056b3; color: white; }
+
         .article { background: white; padding: 20px; margin-bottom: 15px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); cursor: pointer; transition: transform 0.2s; }
         .article:hover { transform: translateY(-2px); box-shadow: 0 4px 8px rgba(0,0,0,0.15); }
         .article h3 { margin-top: 0; color: #0056b3; }
         .meta { font-size: 0.85em; color: #666; margin-top: 10px; }
         
-        /* Estilos da Modal / Janela de Leitura */
+        /* Modal */
         .modal { display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.5); overflow: auto; }
         .modal-content { background-color: #fff; margin: 10% auto; padding: 30px; width: 70%; border-radius: 8px; box-shadow: 0 5px 15px rgba(0,0,0,0.3); position: relative; }
         .close { color: #aaa; float: right; font-size: 28px; font-weight: bold; cursor: pointer; }
@@ -24,7 +30,16 @@
 </head>
 <body>
 
-    <h1>📰 MyNewsFeed - Leitor de Artigos</h1>
+    <h1>📰 MyNewsFeed - Leitor Independente</h1>
+    
+    <div class="filters" id="filters-container">
+        <button onclick="fetchArticles(null, this)" class="btn-topic active">Todas</button>
+        <button onclick="fetchArticles(1, this)" class="btn-topic">Política</button>
+        <button onclick="fetchArticles(2, this)" class="btn-topic">Desporto</button>
+        <button onclick="fetchArticles(3, this)" class="btn-topic">Tecnologia</button>
+        <button onclick="fetchArticles(4, this)" class="btn-topic">Sociedade</button>
+    </div>
+
     <div id="articles-container">A carregar notícias...</div>
 
     <!-- Modal de Leitura -->
@@ -41,14 +56,25 @@
     <script>
         let allArticles = [];
 
-        async function fetchArticles() {
+        async function fetchArticles(topicId = null, btnElement = null) {
+            // Lógica visual para alterar a cor do botão ativo
+            if (btnElement) {
+                document.querySelectorAll('.btn-topic').forEach(btn => btn.classList.remove('active'));
+                btnElement.classList.add('active');
+            }
+
             try {
-                const response = await fetch('/news/?limit=30');
+                let url = '/news/?limit=50';
+                if (topicId !== null) {
+                    url += `&topic_id=${topicId}`;
+                }
+
+                const response = await fetch(url);
                 allArticles = await response.json();
                 
                 const container = document.getElementById('articles-container');
                 if (allArticles.length === 0) {
-                    container.innerHTML = '<p>Ainda não há notícias guardadas. Vai ao Swagger fazer fetch!</p>';
+                    container.innerHTML = '<p>Nenhuma notícia encontrada para este tópico.</p>';
                     return;
                 }
 
@@ -60,7 +86,7 @@
                     div.innerHTML = `
                         <h3>${article.title}</h3>
                         <p>${article.summary || 'Sem resumo disponível.'}</p>
-                        <div class="meta">Fonte: ${article.source || 'RTP'} | Publicado a: ${article.published_at ? new Date(article.published_at).toLocaleString() : 'N/D'}</div>
+                        <div class="meta">Fonte: ${article.source || 'N/D'} | Publicado a: ${article.published_at ? new Date(article.published_at).toLocaleString() : 'N/D'}</div>
                     `;
                     container.appendChild(div);
                 });
@@ -73,7 +99,7 @@
         function openModal(index) {
             const article = allArticles[index];
             document.getElementById('modal-title').innerText = article.title;
-            document.getElementById('modal-meta').innerText = `Fonte: ${article.source || 'RTP'} | Publicado a: ${article.published_at ? new Date(article.published_at).toLocaleString() : 'N/D'}`;
+            document.getElementById('modal-meta').innerText = `Fonte: ${article.source || 'N/D'} | Publicado a: ${article.published_at ? new Date(article.published_at).toLocaleString() : 'N/D'}`;
             document.getElementById('modal-body').innerHTML = article.content || article.summary || 'Conteúdo integral não disponível.';
             document.getElementById('modal-link').href = article.url;
             
@@ -91,6 +117,7 @@
             }
         }
 
+        // Carrega todas as notícias no arranque
         fetchArticles();
     </script>
 </body>
