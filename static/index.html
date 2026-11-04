@@ -13,11 +13,13 @@
         .hidden { display: none !important; }
         
         /* Formulários e Botões */
-        input[type="text"], input[type="password"] { padding: 10px; margin-right: 10px; border: 1px solid #ccc; border-radius: 4px; }
+        input[type="text"], input[type="password"] { padding: 10px; margin-right: 10px; border: 1px solid #ccc; border-radius: 4px; margin-bottom: 10px; }
         button { padding: 10px 15px; border: none; border-radius: 4px; background: #0056b3; color: white; cursor: pointer; font-weight: bold; }
         button:hover { background: #004494; }
         button.btn-danger { background: #dc3545; }
         button.btn-danger:hover { background: #c82333; }
+        a { color: #0056b3; text-decoration: none; font-weight: bold; }
+        a:hover { text-decoration: underline; }
 
         /* Artigos */
         .article { background: white; padding: 20px; margin-bottom: 15px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); cursor: pointer; transition: transform 0.2s; }
@@ -31,7 +33,7 @@
         .close { color: #aaa; float: right; font-size: 28px; font-weight: bold; cursor: pointer; }
         .close:hover { color: #000; }
         .modal-body { margin-top: 20px; line-height: 1.6; }
-        .original-link { display: inline-block; margin-top: 20px; color: #0056b3; text-decoration: none; font-weight: bold; }
+        .original-link { display: inline-block; margin-top: 20px; }
 
         /* Torna as imagens extraídas do RSS responsivas */
         .modal-body img, .article img {
@@ -56,6 +58,17 @@
         <input type="password" id="password" placeholder="Password">
         <button onclick="login()">Fazer Login</button>
         <p id="loginError" style="color: red; font-size: 0.9em; display: none;">Credenciais inválidas.</p>
+        <p style="margin-top: 15px; font-size: 0.9em;">Não tens conta? <a href="#" onclick="toggleAuth('register')">Criar conta</a></p>
+    </div>
+
+    <!-- Painel de Registo -->
+    <div id="registerPanel" class="panel hidden">
+        <h3>Criar Nova Conta</h3>
+        <input type="text" id="reg_username" placeholder="Novo Username">
+        <input type="password" id="reg_password" placeholder="Nova Password">
+        <button onclick="register()">Registar</button>
+        <p id="regMessage" style="font-size: 0.9em; display: none; margin-top: 10px;"></p>
+        <p style="margin-top: 15px; font-size: 0.9em;">Já tens conta? <a href="#" onclick="toggleAuth('login')">Fazer Login</a></p>
     </div>
 
     <!-- Painel de Preferências (Visível apenas após login) -->
@@ -93,12 +106,65 @@
     <script>
         let allArticles = [];
 
-        // Verifica se o utilizador já tem sessão ao abrir a página
         window.onload = function() {
             if (localStorage.getItem("token")) {
                 showApp();
             }
         };
+
+        // Alterna entre o painel de Login e Registo
+        function toggleAuth(panelType) {
+            if (panelType === 'register') {
+                document.getElementById('loginPanel').classList.add('hidden');
+                document.getElementById('registerPanel').classList.remove('hidden');
+            } else {
+                document.getElementById('registerPanel').classList.add('hidden');
+                document.getElementById('loginPanel').classList.remove('hidden');
+            }
+        }
+
+        async function register() {
+            const user = document.getElementById('reg_username').value;
+            const pass = document.getElementById('reg_password').value;
+            const msgEl = document.getElementById('regMessage');
+
+            if (!user || !pass) {
+                msgEl.style.color = 'red';
+                msgEl.innerText = 'Preenche ambos os campos.';
+                msgEl.style.display = 'block';
+                return;
+            }
+
+            try {
+                // Ao contrário do login (que usa form-urlencoded no FastAPI), o registo usa JSON
+                const response = await fetch('/auth/register', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username: user, password: pass })
+                });
+
+                if (response.ok) {
+                    msgEl.style.color = 'green';
+                    msgEl.innerText = 'Conta criada com sucesso! Redirecionando para login...';
+                    msgEl.style.display = 'block';
+                    
+                    // Limpa os campos e vai para o login após 2 segundos
+                    setTimeout(() => {
+                        document.getElementById('reg_username').value = '';
+                        document.getElementById('reg_password').value = '';
+                        msgEl.style.display = 'none';
+                        toggleAuth('login');
+                    }, 2000);
+                } else {
+                    const data = await response.json();
+                    msgEl.style.color = 'red';
+                    msgEl.innerText = data.detail || 'Erro ao criar conta.';
+                    msgEl.style.display = 'block';
+                }
+            } catch (e) {
+                console.error("Erro no registo", e);
+            }
+        }
 
         async function login() {
             const formData = new URLSearchParams();
@@ -128,13 +194,17 @@
         function logout() {
             localStorage.removeItem("token");
             document.getElementById('loginPanel').classList.remove('hidden');
+            document.getElementById('registerPanel').classList.add('hidden');
             document.getElementById('preferencesPanel').classList.add('hidden');
             document.getElementById('newsPanel').classList.add('hidden');
             document.getElementById('btnLogout').classList.add('hidden');
+            document.getElementById('username').value = '';
+            document.getElementById('password').value = '';
         }
 
         async function showApp() {
             document.getElementById('loginPanel').classList.add('hidden');
+            document.getElementById('registerPanel').classList.add('hidden');
             document.getElementById('preferencesPanel').classList.remove('hidden');
             document.getElementById('newsPanel').classList.remove('hidden');
             document.getElementById('btnLogout').classList.remove('hidden');
@@ -149,17 +219,15 @@
                     headers: { 'Authorization': 'Bearer ' + token }
                 });
                 
-                if (response.status === 401) { logout(); return; } // Token expirado
+                if (response.status === 401) { logout(); return; }
 
                 const data = await response.json();
                 const topicIds = data.topic_ids || [];
                 
-                // Marca as checkboxes
                 document.querySelectorAll('.topic-cb').forEach(cb => {
                     cb.checked = topicIds.includes(parseInt(cb.value));
                 });
 
-                // Carrega as notícias baseadas nestes tópicos
                 fetchArticles(topicIds);
             } catch (e) {
                 console.error("Erro ao carregar preferências", e);
@@ -183,7 +251,6 @@
             feedback.style.display = 'inline';
             setTimeout(() => feedback.style.display = 'none', 2000);
 
-            // Recarrega as notícias com o novo filtro
             fetchArticles(selected);
         }
 
@@ -193,20 +260,17 @@
             allArticles = [];
 
             try {
-                // Se não tiver tópicos escolhidos, avisa o utilizador
                 if (topicIds.length === 0) {
                     container.innerHTML = '<p>Seleciona pelo menos um tópico de interesse acima e clica em Guardar.</p>';
                     return;
                 }
 
-                // Vai buscar notícias para cada tópico e junta tudo
                 for (let topic of topicIds) {
                     const response = await fetch(`/news/?limit=20&topic_id=${topic}`);
                     const articles = await response.json();
                     allArticles = allArticles.concat(articles);
                 }
 
-                // Ordena tudo pela data mais recente
                 allArticles.sort((a, b) => new Date(b.published_at) - new Date(a.published_at));
 
                 if (allArticles.length === 0) {

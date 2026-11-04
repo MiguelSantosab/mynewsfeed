@@ -14,6 +14,8 @@ from src.infrastructure.rss_service import FeedParserAdapter
 from src.infrastructure.repositories import ArticleRepository
 from src.application.use_cases import FetchAndProcessFeedUseCase
 
+from fastapi.responses import RedirectResponse
+
 # Fontes expandidas
 FEEDS_TO_FETCH = [
     "https://fumaca.pt/feed/",
@@ -63,4 +65,4 @@ app.include_router(news_router)
 
 @app.get("/")
 def read_root():
-    return {"message": "Bem-vindo ao MyNewsFeed API!"}
+    return RedirectResponse(url="/static/index.html")
