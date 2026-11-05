@@ -2,46 +2,55 @@
 <html lang="pt">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>MyNewsFeed - O Meu Leitor</title>
+    
+    <!-- Configurações PWA -->
+    <link rel="manifest" href="/static/manifest.json">
+    <meta name="theme-color" content="#0056b3">
+    <!-- Suporte iOS -->
+    <link rel="apple-touch-icon" href="/static/icon-192.jpg">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+
     <style>
-        body { font-family: Arial, sans-serif; max-width: 800px; margin: 40px auto; padding: 0 20px; background: #f4f4f9; color: #333; }
-        h1 { color: #0056b3; display: flex; justify-content: space-between; align-items: center; }
+        body { font-family: Arial, sans-serif; max-width: 800px; margin: 20px auto; padding: 0 15px; background: #f4f4f9; color: #333; }
+        h1 { color: #0056b3; display: flex; justify-content: space-between; align-items: center; font-size: 1.5em; }
         
         /* Painéis */
         .panel { background: white; padding: 20px; margin-bottom: 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
         .hidden { display: none !important; }
         
         /* Formulários e Botões */
-        input[type="text"], input[type="password"] { padding: 10px; margin-right: 10px; border: 1px solid #ccc; border-radius: 4px; margin-bottom: 10px; }
-        button { padding: 10px 15px; border: none; border-radius: 4px; background: #0056b3; color: white; cursor: pointer; font-weight: bold; }
+        input[type="text"], input[type="password"] { width: 100%; box-sizing: border-box; padding: 12px; margin-bottom: 10px; border: 1px solid #ccc; border-radius: 4px; font-size: 16px; }
+        button { width: 100%; padding: 12px 15px; border: none; border-radius: 4px; background: #0056b3; color: white; cursor: pointer; font-weight: bold; font-size: 16px; margin-bottom: 10px; }
         button:hover { background: #004494; }
-        button.btn-danger { background: #dc3545; }
+        button.btn-danger { background: #dc3545; width: auto; padding: 8px 12px; font-size: 14px; }
         button.btn-danger:hover { background: #c82333; }
         a { color: #0056b3; text-decoration: none; font-weight: bold; }
         a:hover { text-decoration: underline; }
 
+        /* Preferências (Checkboxes amigáveis para touch) */
+        .preferences-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; margin-bottom: 15px; }
+        .preferences-grid label { display: flex; align-items: center; background: #f8f9fa; padding: 10px; border-radius: 4px; border: 1px solid #ddd; }
+        .preferences-grid input[type="checkbox"] { margin-right: 8px; transform: scale(1.2); }
+
         /* Artigos */
-        .article { background: white; padding: 20px; margin-bottom: 15px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); cursor: pointer; transition: transform 0.2s; }
+        .article { background: white; padding: 15px; margin-bottom: 15px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); cursor: pointer; transition: transform 0.2s; }
         .article:hover { transform: translateY(-2px); box-shadow: 0 4px 8px rgba(0,0,0,0.15); }
-        .article h3 { margin-top: 0; color: #0056b3; }
-        .meta { font-size: 0.85em; color: #666; margin-top: 10px; }
+        .article h3 { margin-top: 0; color: #0056b3; font-size: 1.2em; line-height: 1.3; }
+        .article p { margin: 10px 0; font-size: 0.95em; color: #555; }
+        .meta { font-size: 0.8em; color: #666; margin-top: 10px; }
         
         /* Modal */
         .modal { display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.5); overflow: auto; }
-        .modal-content { background-color: #fff; margin: 10% auto; padding: 30px; width: 70%; border-radius: 8px; box-shadow: 0 5px 15px rgba(0,0,0,0.3); position: relative; }
-        .close { color: #aaa; float: right; font-size: 28px; font-weight: bold; cursor: pointer; }
+        .modal-content { background-color: #fff; margin: 5% auto; padding: 20px; width: 90%; max-width: 700px; border-radius: 8px; box-shadow: 0 5px 15px rgba(0,0,0,0.3); position: relative; }
+        .close { color: #aaa; float: right; font-size: 28px; font-weight: bold; cursor: pointer; padding: 5px; }
         .close:hover { color: #000; }
-        .modal-body { margin-top: 20px; line-height: 1.6; }
+        .modal-body { margin-top: 15px; line-height: 1.6; font-size: 1.05em; }
         .original-link { display: inline-block; margin-top: 20px; }
 
-        /* Torna as imagens extraídas do RSS responsivas */
-        .modal-body img, .article img {
-            max-width: 100%;
-            height: auto;
-            border-radius: 4px;
-            margin: 10px 0;
-        }
+        .modal-body img, .article img { max-width: 100%; height: auto; border-radius: 4px; margin: 10px 0; }
     </style>
 </head>
 <body>
@@ -58,7 +67,7 @@
         <input type="password" id="password" placeholder="Password">
         <button onclick="login()">Fazer Login</button>
         <p id="loginError" style="color: red; font-size: 0.9em; display: none;">Credenciais inválidas.</p>
-        <p style="margin-top: 15px; font-size: 0.9em;">Não tens conta? <a href="#" onclick="toggleAuth('register')">Criar conta</a></p>
+        <p style="margin-top: 15px; font-size: 0.9em; text-align: center;">Não tens conta? <a href="#" onclick="toggleAuth('register')">Criar conta</a></p>
     </div>
 
     <!-- Painel de Registo -->
@@ -68,22 +77,23 @@
         <input type="password" id="reg_password" placeholder="Nova Password">
         <button onclick="register()">Registar</button>
         <p id="regMessage" style="font-size: 0.9em; display: none; margin-top: 10px;"></p>
-        <p style="margin-top: 15px; font-size: 0.9em;">Já tens conta? <a href="#" onclick="toggleAuth('login')">Fazer Login</a></p>
+        <p style="margin-top: 15px; font-size: 0.9em; text-align: center;">Já tens conta? <a href="#" onclick="toggleAuth('login')">Fazer Login</a></p>
     </div>
 
-    <!-- Painel de Preferências (Visível apenas após login) -->
+    <!-- Painel de Preferências -->
     <div id="preferencesPanel" class="panel hidden">
         <h3>Meus Tópicos de Interesse</h3>
-        <label><input type="checkbox" value="1" class="topic-cb"> Política</label>
-        <label><input type="checkbox" value="2" class="topic-cb"> Desporto</label>
-        <label><input type="checkbox" value="3" class="topic-cb"> Tecnologia</label>
-        <label><input type="checkbox" value="4" class="topic-cb"> Sociedade</label>
-        <label><input type="checkbox" value="5" class="topic-cb"> Economia</label>
-        <label><input type="checkbox" value="6" class="topic-cb"> Cultura</label>
-        <label><input type="checkbox" value="7" class="topic-cb"> Internacional</label>
-        <br><br>
+        <div class="preferences-grid">
+            <label><input type="checkbox" value="1" class="topic-cb"> Política</label>
+            <label><input type="checkbox" value="2" class="topic-cb"> Desporto</label>
+            <label><input type="checkbox" value="3" class="topic-cb"> Tecnologia</label>
+            <label><input type="checkbox" value="4" class="topic-cb"> Sociedade</label>
+            <label><input type="checkbox" value="5" class="topic-cb"> Economia</label>
+            <label><input type="checkbox" value="6" class="topic-cb"> Cultura</label>
+            <label><input type="checkbox" value="7" class="topic-cb"> Internacional</label>
+        </div>
         <button onclick="savePreferences()">Guardar Preferências</button>
-        <span id="saveFeedback" style="color: green; margin-left: 10px; display: none;">Guardado!</span>
+        <div style="text-align: center;"><span id="saveFeedback" style="color: green; display: none; font-weight: bold;">Guardado com sucesso!</span></div>
     </div>
 
     <!-- Lista de Notícias -->
@@ -96,7 +106,7 @@
     <div id="articleModal" class="modal">
         <div class="modal-content">
             <span class="close" onclick="closeModal()">&times;</span>
-            <h2 id="modal-title">Título</h2>
+            <h2 id="modal-title" style="margin-top: 0; font-size: 1.3em;">Título</h2>
             <div class="meta" id="modal-meta">Fonte | Data</div>
             <div class="modal-body" id="modal-body">Conteúdo...</div>
             <a id="modal-link" href="#" target="_blank" class="original-link">Ver artigo original &rarr;</a>
@@ -112,7 +122,13 @@
             }
         };
 
-        // Alterna entre o painel de Login e Registo
+        // Registo do Service Worker para a PWA
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('/static/sw.js')
+            .then(() => console.log('Service Worker Registado'))
+            .catch(err => console.error('Erro no Service Worker:', err));
+        }
+
         function toggleAuth(panelType) {
             if (panelType === 'register') {
                 document.getElementById('loginPanel').classList.add('hidden');
@@ -136,7 +152,6 @@
             }
 
             try {
-                // Ao contrário do login (que usa form-urlencoded no FastAPI), o registo usa JSON
                 const response = await fetch('/auth/register', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
@@ -145,10 +160,8 @@
 
                 if (response.ok) {
                     msgEl.style.color = 'green';
-                    msgEl.innerText = 'Conta criada com sucesso! Redirecionando para login...';
+                    msgEl.innerText = 'Conta criada! Redirecionando...';
                     msgEl.style.display = 'block';
-                    
-                    // Limpa os campos e vai para o login após 2 segundos
                     setTimeout(() => {
                         document.getElementById('reg_username').value = '';
                         document.getElementById('reg_password').value = '';
@@ -208,7 +221,6 @@
             document.getElementById('preferencesPanel').classList.remove('hidden');
             document.getElementById('newsPanel').classList.remove('hidden');
             document.getElementById('btnLogout').classList.remove('hidden');
-            
             await loadPreferences();
         }
 
@@ -227,11 +239,8 @@
                 document.querySelectorAll('.topic-cb').forEach(cb => {
                     cb.checked = topicIds.includes(parseInt(cb.value));
                 });
-
                 fetchArticles(topicIds);
-            } catch (e) {
-                console.error("Erro ao carregar preferências", e);
-            }
+            } catch (e) { console.error("Erro ao carregar preferências", e); }
         }
 
         async function savePreferences() {
@@ -240,17 +249,13 @@
 
             await fetch('/auth/preferences', {
                 method: 'POST',
-                headers: { 
-                    'Authorization': 'Bearer ' + token,
-                    'Content-Type': 'application/json'
-                },
+                headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' },
                 body: JSON.stringify({ topic_ids: selected })
             });
 
             const feedback = document.getElementById('saveFeedback');
-            feedback.style.display = 'inline';
+            feedback.style.display = 'block';
             setTimeout(() => feedback.style.display = 'none', 2000);
-
             fetchArticles(selected);
         }
 
@@ -285,14 +290,12 @@
                     div.onclick = () => openModal(index);
                     div.innerHTML = `
                         <h3>${article.title}</h3>
-                        <p>${article.summary ? article.summary.substring(0, 150) + '...' : 'Sem resumo disponível.'}</p>
+                        <p>${article.summary ? article.summary.substring(0, 120) + '...' : 'Sem resumo disponível.'}</p>
                         <div class="meta">Fonte: ${article.source || 'N/D'} | Publicado a: ${article.published_at ? new Date(article.published_at).toLocaleString() : 'N/D'}</div>
                     `;
                     container.appendChild(div);
                 });
-            } catch (error) {
-                container.innerHTML = '<p style="color: red;">Erro ao carregar as notícias.</p>';
-            }
+            } catch (error) { container.innerHTML = '<p style="color: red;">Erro ao carregar as notícias.</p>'; }
         }
 
         function openModal(index) {
@@ -301,14 +304,11 @@
             document.getElementById('modal-meta').innerText = `Fonte: ${article.source || 'N/D'} | Publicado a: ${article.published_at ? new Date(article.published_at).toLocaleString() : 'N/D'}`;
             document.getElementById('modal-body').innerHTML = article.content || article.summary || 'Conteúdo integral não disponível.';
             document.getElementById('modal-link').href = article.url;
-            
             document.getElementById('articleModal').style.display = 'block';
         }
 
         function closeModal() { document.getElementById('articleModal').style.display = 'none'; }
-        window.onclick = function(event) {
-            if (event.target == document.getElementById('articleModal')) closeModal();
-        }
+        window.onclick = function(event) { if (event.target == document.getElementById('articleModal')) closeModal(); }
     </script>
 </body>
 </html>

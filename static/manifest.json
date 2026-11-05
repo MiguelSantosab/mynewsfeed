@@ -1,0 +1,21 @@
+{
+  "name": "MyNewsFeed",
+  "short_name": "NewsFeed",
+  "description": "O Meu Leitor de Notícias",
+  "start_url": "/static/index.html",
+  "display": "standalone",
+  "background_color": "#f4f4f9",
+  "theme_color": "#0056b3",
+  "icons": [
+    {
+      "src": "/static/icon-192.jpg",
+      "sizes": "192x192",
+      "type": "image/jpg"
+    },
+    {
+      "src": "/static/icon-512.jpg",
+      "sizes": "512x512",
+      "type": "image/jpg"
+    }
+  ]
+}
